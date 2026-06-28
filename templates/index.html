@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VoiceIt — Text to Speech Assistant</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            --bg:        #0d0f14;
+            --surface:   #151820;
+            --border:    #222635;
+            --accent:    #7c6dfa;
+            --text:      #e8eaf0;
+            --muted:     #6b7280;
+            --danger:    #ef4444;
+            --success:   #22c55e;
+        }
+
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font-family: 'Inter', sans-serif;
+            min-height: 100vh;
+            padding: 2rem 1rem;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 2.5rem;
+        }
+        header h1 {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 2.4rem;
+            background: linear-gradient(135deg, #a78bfa, #7c6dfa, #60a5fa);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        header p {
+            color: var(--muted);
+            font-size: 0.9rem;
+            margin-top: 0.4rem;
+        }
+
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 1.8rem;
+            max-width: 680px;
+            margin: 0 auto 2rem;
+        }
+
+        .card h2 {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 1rem;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 1.2rem;
+        }
+
+        .form-group { margin-bottom: 1rem; }
+
+        label {
+            display: block;
+            font-size: 0.82rem;
+            color: var(--muted);
+            margin-bottom: 0.4rem;
+        }
+
+        input[type="text"], select {
+            width: 100%;
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--text);
+            font-family: 'Inter', sans-serif;
+            font-size: 0.95rem;
+            padding: 0.7rem 1rem;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        input[type="text"]:focus, select:focus { border-color: var(--accent); }
+        select option { background: var(--surface); }
+
+        .btn-speak {
+            width: 100%;
+            margin-top: 0.5rem;
+            padding: 0.8rem;
+            background: var(--accent);
+            color: #fff;
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 1rem;
+            font-weight: 600;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .btn-speak:hover { background: #6a5ce8; }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.9rem;
+        }
+        thead th {
+            text-align: left;
+            color: var(--muted);
+            font-size: 0.78rem;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            padding: 0 0.8rem 0.8rem;
+            border-bottom: 1px solid var(--border);
+        }
+        tbody tr {
+            border-bottom: 1px solid var(--border);
+            transition: background 0.15s;
+        }
+        tbody tr:last-child { border-bottom: none; }
+        tbody tr:hover { background: rgba(124,109,250,0.05); }
+
+        td { padding: 0.85rem 0.8rem; vertical-align: middle; }
+        .td-text  { color: var(--text); max-width: 260px; word-break: break-word; }
+        .td-lang  { color: var(--accent); font-weight: 500; }
+        .td-time  { color: var(--muted); font-size: 0.8rem; white-space: nowrap; }
+
+        .btn-delete {
+            background: transparent;
+            border: 1px solid var(--danger);
+            color: var(--danger);
+            border-radius: 6px;
+            padding: 0.3rem 0.7rem;
+            font-size: 0.8rem;
+            cursor: pointer;
+            transition: background 0.2s, color 0.2s;
+        }
+        .btn-delete:hover { background: var(--danger); color: #fff; }
+
+        .empty-state {
+            text-align: center;
+            color: var(--muted);
+            padding: 2rem 0;
+            font-size: 0.9rem;
+        }
+
+        #speaking-indicator {
+            display: none;
+            text-align: center;
+            color: var(--success);
+            font-size: 0.85rem;
+            margin-top: 0.6rem;
+            animation: pulse 1.2s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.4; }
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>VoiceIt</h1>
+    <p>Type anything. Hear it in any language.</p>
+</header>
+
+<div class="card">
+    <h2>Speak</h2>
+    <form action="/speak" method="POST" onsubmit="showSpeaking()">
+        <div class="form-group">
+            <label for="text">What should I say?</label>
+            <input type="text" id="text" name="text" value="{{ last_text }}" placeholder="Enter text here..." required>
+        </div>
+        <div class="form-group">
+            <label for="lang">Language</label>
+            <select id="lang" name="lang" onchange="updateLangName()">
+                <option value="en" data-name="English">English</option>
+                <option value="ur" data-name="Urdu">Urdu</option>
+                <option value="fr" data-name="French">French</option>
+                <option value="it" data-name="Italian">Italian</option>
+                <option value="ar" data-name="Arabic">Arabic</option>
+                <option value="hi" data-name="Hindi">Hindi</option>
+                <option value="es" data-name="Spanish">Spanish</option>
+                <option value="de" data-name="German">German</option>
+                <option value="zh" data-name="Chinese">Chinese</option>
+                <option value="ja" data-name="Japanese">Japanese</option>
+                <option value="ko" data-name="Korean">Korean</option>
+                <option value="ru" data-name="Russian">Russian</option>
+                <option value="tr" data-name="Turkish">Turkish</option>
+                <option value="pt" data-name="Portuguese">Portuguese</option>
+                <option value="fa" data-name="Persian">Persian</option>
+<!-- and so on -->
+            </select>
+            <input type="hidden" id="languages" name="languages" value="English">
+        </div>
+        <button type="submit" class="btn-speak">▶ Speak</button>
+        <div id="speaking-indicator">🔊 Speaking...</div>
+    </form>
+</div>
+
+<div class="card">
+    <h2>History</h2>
+    {% if entries %}
+    <table>
+        <thead>
+            <tr>
+                <th>#</th>
+                <th>Text</th>
+                <th>Language</th>
+                <th>Time</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for entry in entries %}
+            <tr>
+                <td style="color:var(--muted)">{{ entry[0] }}</td>
+                <td class="td-text">{{ entry[1] }}</td>
+                <td class="td-lang">{{ entry[2] }}</td>
+                <td class="td-time">{{ entry[3] }}</td>
+                <td>
+                    <form action="/delete/{{ entry[0] }}" method="POST">
+                        <button type="submit" class="btn-delete">Delete</button>
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state">No history yet. Say something!</div>
+    {% endif %}
+</div>
+
+<script>
+    function updateLangName() {
+        const select = document.getElementById('lang');
+        const selected = select.options[select.selectedIndex];
+        document.getElementById('languages').value = selected.getAttribute('data-name');
+    }
+
+    async function loadHistory() {
+        const response = await fetch('/history');
+        const data = await response.json();
+        
+        const tbody = document.querySelector('tbody');
+        const emptyState = document.querySelector('.empty-state');
+        
+        if (data.entries.length === 0) {
+            if (tbody) tbody.innerHTML = '';
+            if (emptyState) emptyState.style.display = 'block';
+            return;
+        }
+
+        if (!tbody) return;
+        
+        tbody.innerHTML = data.entries.map(entry => `
+            <tr>
+                <td style="color:var(--muted)">${entry.id}</td>
+                <td class="td-text">${entry.text}</td>
+                <td class="td-lang">${entry.language}</td>
+                <td class="td-time">${entry.timestamp}</td>
+                <td>
+                    <button class="btn-delete" onclick="deleteEntry(${entry.id})">Delete</button>
+                </td>
+            </tr>
+        `).join('');
+    }
+
+    async function deleteEntry(id) {
+        await fetch(`/delete/${id}`, { method: 'POST' });
+        loadHistory();  // refresh history without reload
+    }
+
+    document.querySelector('form').addEventListener('submit', async function(e) {
+        e.preventDefault();
+        
+        const formData = new FormData(this);
+        const indicator = document.getElementById('speaking-indicator');
+        indicator.style.display = 'block';
+        
+        await fetch('/speak', {
+            method: 'POST',
+            body: formData
+        });
+
+        indicator.style.display = 'none';
+        loadHistory();  // update history without reload
+    });
+</script>
+
+</body>
+</html>

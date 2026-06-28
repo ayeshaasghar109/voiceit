@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+*.db
+output.mp3
+venv/
+.env
